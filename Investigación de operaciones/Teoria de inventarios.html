@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FarmaIO - Sistema de Inventarios Farmacéuticos (IO)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tab-active { background-color: #0d9488; color: #ffffff; box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35); }
+    /* Scrollbar limpio */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="bg-teal-950 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-teal-600 p-2.5 rounded-xl shadow-inner">
+          <i data-lucide="pill" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-extrabold tracking-tight">FarmaIO <span class="text-teal-400 font-semibold text-sm">v2.0</span></h1>
+            <span class="hidden md:inline-block text-[11px] bg-teal-800/90 text-teal-200 px-2 py-0.5 rounded-full border border-teal-700">Prototipo Académico IO</span>
+          </div>
+          <p class="text-xs text-teal-200/90">Gestión de Inventarios Farmacéuticos · EOQ · ROP · ABC · FEFO</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openConfirmReset()" class="text-xs bg-teal-900 hover:bg-teal-800 text-teal-100 px-3.5 py-2 rounded-xl border border-teal-700 transition flex items-center gap-1.5 font-medium">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Restaurar Datos Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVEGACIÓN DE 7 PESTAÑAS -->
+    <nav class="bg-teal-900/90 border-t border-teal-800/80">
+      <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1.5 py-2" id="nav-tabs">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> 1. Dashboard
+        </button>
+        <button onclick="switchTab('catalogo')" data-tab="catalogo" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="package-plus" class="w-4 h-4"></i> 2. Catálogo (SKU)
+        </button>
+        <button onclick="switchTab('entradas')" data-tab="entradas" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i> 3. Entradas (+)
+        </button>
+        <button onclick="switchTab('salidas')" data-tab="salidas" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> 4. Salidas FEFO (-)
+        </button>
+        <button onclick="switchTab('kardex')" data-tab="kardex" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="history" class="w-4 h-4"></i> 5. Kardex
+        </button>
+        <button onclick="switchTab('io')" data-tab="io" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="calculator" class="w-4 h-4"></i> 6. Optimización IO
+        </button>
+        <button onclick="switchTab('manual')" data-tab="manual" class="nav-btn text-teal-100 hover:bg-teal-800 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition">
+          <i data-lucide="book-open" class="w-4 h-4"></i> 7. Manual &amp; Modelo MER
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white flex items-center gap-2 transition-all"></div>
+
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO (Sin usar confirm() nativo) -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-800">Confirmar Acción</h3>
+      </div>
+      <p id="confirm-msg" class="text-sm text-slate-600 mb-6">¿Desea continuar con esta operación?</p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+        <button id="confirm-action-btn" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- =====================================================================
+         PESTAÑA 1: DASHBOARD EJECUTIVO Y ALERTAS
+    ====================================================================== -->
+    <section id="tab-dashboard" class="tab-section space-y-6">
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-cards"></div>
+
+      <!-- Paneles de Alertas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>
+              Alertas de Punto de Reorden (Stock &le; ROP)
+            </h2>
+            <span class="text-xs font-semibold text-slate-400">Política (Q*, ROP)</span>
+          </div>
+          <div id="alertas-rop" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="calendar-clock" class="w-5 h-5 text-rose-500"></i>
+              Control de Caducidades FEFO (&le; 60 días)
+            </h2>
+            <span class="text-xs font-semibold text-slate-400">First Expired, First Out</span>
+          </div>
+          <div id="alertas-fefo" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Tabla Resumen General -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 overflow-x-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Estado General del Inventario Farmacéutico</h2>
+            <p class="text-xs text-slate-500">Comparativa entre existencia física actual, Punto de Reorden (ROP) y Lote Óptimo (EOQ).</p>
+          </div>
+          <button onclick="switchTab('entradas')" class="text-xs bg-teal-50 text-teal-800 hover:bg-teal-100 font-semibold px-3 py-1.5 rounded-lg border border-teal-200 transition">
+            + Registrar Compra / Entrada
+          </button>
+        </div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-xs bg-slate-50">
+              <th class="py-3 px-3 rounded-tl-lg">SKU</th>
+              <th class="py-3 px-3">Medicamento</th>
+              <th class="py-3 px-3">Categoría</th>
+              <th class="py-3 px-3 text-right">Stock Actual</th>
+              <th class="py-3 px-3 text-right">ROP (Mínimo)</th>
+              <th class="py-3 px-3 text-right">Lote EOQ (Q*)</th>
+              <th class="py-3 px-3 text-center rounded-tr-lg">Diagnóstico</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-dashboard" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 2: CATÁLOGO CRUD (ALTA DE MEDICAMENTOS)
+    ====================================================================== -->
+    <section id="tab-catalogo" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-800 mb-1">Alta de Nuevo Medicamento (Catálogo Maestro)</h2>
+        <p class="text-sm text-slate-500 mb-5">Capture la ficha técnica y los parámetros de costos necesarios para los modelos cuantitativos de IO.</p>
+        <form id="form-producto" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Código SKU *</label>
+            <input type="text" id="prod-sku" required placeholder="Ej. MED-006" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Comercial / Principio Activo *</label>
+            <input type="text" id="prod-nombre" required placeholder="Ej. Omeprazol 20mg Caja c/14 cápsulas" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Categoría *</label>
+            <select id="prod-categoria" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none">
+              <option value="Analgésicos">Analgésicos</option>
+              <option value="Antibióticos">Antibióticos</option>
+              <option value="Cardiología">Cardiología</option>
+              <option value="Endocrinología">Endocrinología</option>
+              <option value="Gastroenterología">Gastroenterología</option>
+              <option value="Material Curación">Material Curación</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Costo Unitario ($ C) *</label>
+            <input type="number" step="0.01" min="0.1" id="prod-costo" required placeholder="45.00" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Demanda Anual (D unid.) *</label>
+            <input type="number" min="1" id="prod-demanda" required placeholder="1500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Costo por Ordenar ($ S) *</label>
+            <input type="number" step="0.01" min="0.1" id="prod-ordenar" required placeholder="120.00" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Costo Mantener ($ H/año) *</label>
+            <input type="number" step="0.01" min="0.1" id="prod-mantener" required placeholder="10.50" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tiempo Entrega (L días) *</label>
+            <input type="number" min="1" id="prod-lead" required placeholder="4" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3 flex items-end">
+            <button type="submit" class="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition flex items-center gap-2 shadow-sm">
+              <i data-lucide="save" class="w-4 h-4"></i> Guardar Medicamento en Base de Datos
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
+        <h3 class="text-base font-bold text-slate-800 mb-4">Catálogo de Productos Registrados</h3>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-xs bg-slate-50">
+              <th class="py-2.5 px-3">SKU</th>
+              <th class="py-2.5 px-3">Medicamento</th>
+              <th class="py-2.5 px-3">Categoría</th>
+              <th class="py-2.5 px-3 text-right">Costo (C)</th>
+              <th class="py-2.5 px-3 text-right">Demanda (D)</th>
+              <th class="py-2.5 px-3 text-right">Ordenar (S)</th>
+              <th class="py-2.5 px-3 text-right">Mantener (H)</th>
+              <th class="py-2.5 px-3 text-right">Lead Time (L)</th>
+              <th class="py-2.5 px-3 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-catalogo" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 3: ENTRADAS DE ALMACÉN (RECEPCIÓN DE LOTES)
+    ====================================================================== -->
+    <section id="tab-entradas" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-800 mb-1">Recepción de Mercancía (Entradas de Lote)</h2>
+        <p class="text-sm text-slate-500 mb-5">Registre las compras o entradas de almacén especificando lote y fecha de caducidad para trazabilidad sanitaria.</p>
+        <form id="form-entrada" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Seleccionar Medicamento *</label>
+            <select id="ent-producto" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Número de Lote *</label>
+            <input type="text" id="ent-lote" required placeholder="Ej. LOT-2026-Z9" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fecha de Caducidad *</label>
+            <input type="date" id="ent-caducidad" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad Recibida *</label>
+            <input type="number" min="1" id="ent-cantidad" required placeholder="100" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Observación / Proveedor</label>
+            <input type="text" id="ent-obs" placeholder="Ej. Reabastecimiento lote óptimo EOQ" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-sm">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Registrar Entrada
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-base font-bold text-slate-800">Lotes Activos en Almacén (Ordenados Cronológicamente por FEFO)</h3>
+          <span class="text-xs bg-teal-50 text-teal-800 px-2.5 py-1 rounded-lg font-semibold">Cola de Salida Prioritaria</span>
+        </div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-xs bg-slate-50">
+              <th class="py-2.5 px-3">Prioridad</th>
+              <th class="py-2.5 px-3">Lote</th>
+              <th class="py-2.5 px-3">Medicamento</th>
+              <th class="py-2.5 px-3">Fecha Caducidad</th>
+              <th class="py-2.5 px-3 text-right">Días Vigencia</th>
+              <th class="py-2.5 px-3 text-right">Stock Disponible</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-lotes" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 4: SALIDAS Y DISPENSACIÓN (ALGORITMO FEFO)
+    ====================================================================== -->
+    <section id="tab-salidas" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+          <h2 class="text-lg font-bold text-slate-800 mb-1">Dispensación y Salidas de Farmacia (Regla FEFO)</h2>
+          <p class="text-sm text-slate-500 mb-5">El algoritmo selecciona automáticamente los lotes más próximos a caducar para minimizar mermas.</p>
+          <form id="form-salida" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Medicamento a Dispensar *</label>
+              <select id="sal-producto" onchange="renderFefoPreview()" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-rose-500 focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad a Retirar *</label>
+              <input type="number" min="1" id="sal-cantidad" required placeholder="Ej. 10" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Concepto / Receta</label>
+              <input type="text" id="sal-obs" placeholder="Venta mostrador / Receta médica" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none" />
+            </div>
+            <div class="sm:col-span-2 pt-2">
+              <button type="submit" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-sm">
+                <i data-lucide="check-circle" class="w-4 h-4"></i> Procesar Salida Automática FEFO
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Visor de Cola FEFO del producto seleccionado -->
+        <div class="bg-slate-900 text-white rounded-2xl shadow-md p-6 flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-teal-400">Cola de Despacho FEFO</span>
+            <h3 id="fefo-preview-title" class="text-base font-bold text-white mt-1 mb-2">Lotes del medicamento</h3>
+            <p class="text-xs text-slate-400 mb-4">Orden estricto en el que se descontarán las unidades al confirmar la salida:</p>
+            <div id="fefo-preview-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+            * Si un lote se agota durante el despacho, el sistema toma el remanente del siguiente lote en orden de vencimiento.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 5: KARDEX HISTÓRICO AUDITABLE
+    ====================================================================== -->
+    <section id="tab-kardex" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Kardex Histórico de Movimientos</h2>
+            <p class="text-xs text-slate-500">Bitácora auditable de todas las entradas y salidas registradas por lote.</p>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <label class="text-xs font-semibold text-slate-600 whitespace-nowrap">Filtrar SKU:</label>
+            <select id="filtro-kardex" onchange="renderKardex()" class="w-full sm:w-64 border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
+          </div>
+        </div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-xs bg-slate-50">
+              <th class="py-2.5 px-3">Fecha / Hora</th>
+              <th class="py-2.5 px-3">Movimiento</th>
+              <th class="py-2.5 px-3">Medicamento</th>
+              <th class="py-2.5 px-3">Lote Afectado</th>
+              <th class="py-2.5 px-3 text-right">Cantidad</th>
+              <th class="py-2.5 px-3 text-right">Saldo Total</th>
+              <th class="py-2.5 px-3">Observación</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-kardex" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 6: OPTIMIZACIÓN IO (EOQ, ROP, ABC Y SIMULADOR)
+    ====================================================================== -->
+    <section id="tab-io" class="tab-section hidden space-y-6">
+      <!-- Tabla Analítica Global EOQ + ABC -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 overflow-x-auto">
+        <div class="mb-4">
+          <h2 class="text-lg font-bold text-slate-800">Matriz de Optimización: Modelos EOQ, ROP y Clasificación ABC (Pareto)</h2>
+          <p class="text-sm text-slate-500">Priorización del capital invertido y cálculo de políticas óptimas de reabastecimiento.</p>
+        </div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-xs bg-slate-50">
+              <th class="py-2.5 px-3">Medicamento</th>
+              <th class="py-2.5 px-3 text-right">Consumo Anual ($)</th>
+              <th class="py-2.5 px-3 text-right">% Acum.</th>
+              <th class="py-2.5 px-3 text-center">Clase ABC</th>
+              <th class="py-2.5 px-3 text-right">Lote EOQ (Q*)</th>
+              <th class="py-2.5 px-3 text-right">Órdenes/Año</th>
+              <th class="py-2.5 px-3 text-right">ROP (Unid.)</th>
+              <th class="py-2.5 px-3 text-right">Costo Total Anual</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-io" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <!-- Simulador Interactivo de Sensibilidad EOQ -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h3 class="text-base font-bold text-slate-800 mb-1 flex items-center gap-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-teal-600"></i>
+          Simulador Interactivo de Sensibilidad EOQ (¿Qué pasa si cambian D, S o H?)
+        </h3>
+        <p class="text-xs text-slate-500 mb-5">Ajuste los parámetros de entrada para observar en tiempo real cómo varía el lote óptimo $Q^*$ y el equilibrio entre costo de ordenar y mantener.</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Demanda Anual (D):</span>
+                <span id="sim-d-val" class="text-teal-700">1,200 u.</span>
+              </div>
+              <input type="range" id="sim-d" min="100" max="10000" step="100" value="1200" oninput="updateSimulator()" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Costo por Ordenar (S):</span>
+                <span id="sim-s-val" class="text-teal-700">$150.00</span>
+              </div>
+              <input type="range" id="sim-s" min="10" max="1000" step="10" value="150" oninput="updateSimulator()" class="w-full accent-teal-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Costo de Mantener (H):</span>
+                <span id="sim-h-val" class="text-teal-700">$12.00</span>
+              </div>
+              <input type="range" id="sim-h" min="1" max="100" step="1" value="12" oninput="updateSimulator()" class="w-full accent-teal-600" />
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-teal-950 text-white rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-teal-900/70 p-4 rounded-xl border border-teal-800">
+              <p class="text-[11px] uppercase font-bold text-teal-300">Lote Óptimo (Q*)</p>
+              <p id="sim-res-eoq" class="text-3xl font-extrabold mt-1">173 u.</p>
+              <p class="text-[11px] text-teal-200/80 mt-1">Fórmula: &radic;(2DS / H)</p>
+            </div>
+            <div class="bg-teal-900/70 p-4 rounded-xl border border-teal-800">
+              <p class="text-[11px] uppercase font-bold text-teal-300">Costo Anual Ordenar</p>
+              <p id="sim-res-ord" class="text-2xl font-bold mt-1">$1,039.23</p>
+              <p class="text-[11px] text-teal-200/80 mt-1">(D / Q*) &times; S</p>
+            </div>
+            <div class="bg-teal-900/70 p-4 rounded-xl border border-teal-800">
+              <p class="text-[11px] uppercase font-bold text-teal-300">Costo Anual Mantener</p>
+              <p id="sim-res-man" class="text-2xl font-bold mt-1">$1,039.23</p>
+              <p class="text-[11px] text-teal-200/80 mt-1">(Q* / 2) &times; H</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PESTAÑA 7: MANUAL DE USUARIO Y MODELO MER + SQL
+    ====================================================================== -->
+    <section id="tab-manual" class="tab-section hidden space-y-6">
+      <!-- Manual de Usuario -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <div class="border-b border-slate-200 pb-4">
+          <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Documentación Académica y Operativa</span>
+          <h2 class="text-xl font-extrabold text-slate-800 mt-1">Manual de Usuario — Sistema FarmaIO</h2>
+          <p class="text-sm text-slate-600 mt-1">Guía paso a paso para la operación del almacén farmacéutico y fundamentación de Investigación de Operaciones.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <h3 class="font-bold text-teal-900 flex items-center gap-2"><span class="bg-teal-700 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">1</span> Alta de Medicamentos (Catálogo)</h3>
+            <p class="text-slate-600 leading-relaxed">En la pestaña <strong>Catálogo (SKU)</strong> registre cada producto ingresando su código único, costo unitario (<em>C</em>), demanda anual proyectada (<em>D</em>), costo administrativo de pedido (<em>S</em>), costo anual de almacenamiento (<em>H</em>) y tiempo de entrega del proveedor en días (<em>L</em>).</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <h3 class="font-bold text-teal-900 flex items-center gap-2"><span class="bg-teal-700 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">2</span> Recepción de Lotes (Entradas)</h3>
+            <p class="text-slate-600 leading-relaxed">En <strong>Entradas (+)</strong> capture las compras recibidas indicando obligatoriamente el <strong>Número de Lote</strong> y la <strong>Fecha de Caducidad</strong>. El sistema crea el lote activo, suma el stock global y genera una línea positiva en el Kardex.</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <h3 class="font-bold text-teal-900 flex items-center gap-2"><span class="bg-teal-700 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">3</span> Dispensación bajo Regla FEFO (Salidas)</h3>
+            <p class="text-slate-600 leading-relaxed">En <strong>Salidas FEFO (-)</strong> indique el medicamento y las unidades a despachar. El algoritmo ordena internamente los lotes disponibles desde la fecha de caducidad más cercana (<em>First Expired, First Out</em>) y descuenta automáticamente para evitar mermas por vencimiento.</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <h3 class="font-bold text-teal-900 flex items-center gap-2"><span class="bg-teal-700 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-xs">4</span> Toma de Decisiones (EOQ, ROP y ABC)</h3>
+            <p class="text-slate-600 leading-relaxed">Consulte la pestaña <strong>Optimización IO</strong> para conocer cuánto pedir (<em>Q* = &radic;(2DS/H)</em>), cuándo pedir (<em>ROP = (D/365)&times;L</em>) y qué medicamentos representan el 80% del capital anual (<strong>Clase A</strong> del análisis de Pareto).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modelo Entidad-Relación (MER) y Script SQL -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Modelo Entidad-Relación (MER) y Esquema SQL (3FN)</h2>
+            <p class="text-xs text-slate-500">Estructura relacional normalizada implementada en la capa de persistencia local.</p>
+          </div>
+          <button onclick="copySQL()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Script SQL
+          </button>
+        </div>
+
+        <!-- Diagrama MER Visual -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+          <div class="border-2 border-teal-600/30 rounded-xl bg-teal-50/40 p-4">
+            <div class="font-bold text-teal-950 border-b border-teal-200 pb-2 mb-2 flex justify-between">
+              <span>TABLA: PRODUCTOS</span>
+              <span class="text-[10px] bg-teal-700 text-white px-1.5 py-0.5 rounded">1</span>
+            </div>
+            <ul class="space-y-1 text-slate-700">
+              <li><strong class="text-teal-900">PK id_producto</strong> INT</li>
+              <li><strong>UQ sku</strong> VARCHAR(20)</li>
+              <li>nombre VARCHAR(120)</li>
+              <li>categoria VARCHAR(50)</li>
+              <li>costo_unitario DECIMAL(10,2)</li>
+              <li>demanda_anual INT (D)</li>
+              <li>costo_ordenar DECIMAL(10,2) (S)</li>
+              <li>costo_mantener DECIMAL(10,2) (H)</li>
+              <li>lead_time_dias INT (L)</li>
+            </ul>
+          </div>
+
+          <div class="border-2 border-blue-600/30 rounded-xl bg-blue-50/40 p-4">
+            <div class="font-bold text-blue-950 border-b border-blue-200 pb-2 mb-2 flex justify-between">
+              <span>TABLA: LOTES</span>
+              <span class="text-[10px] bg-blue-700 text-white px-1.5 py-0.5 rounded">N</span>
+            </div>
+            <ul class="space-y-1 text-slate-700">
+              <li><strong class="text-blue-900">PK id_lote</strong> INT</li>
+              <li><strong class="text-indigo-700 underline">FK id_producto</strong> INT</li>
+              <li>numero_lote VARCHAR(40)</li>
+              <li>fecha_caducidad DATE</li>
+              <li>stock_lote INT</li>
+              <li>fecha_ingreso DATETIME</li>
+            </ul>
+          </div>
+
+          <div class="border-2 border-purple-600/30 rounded-xl bg-purple-50/40 p-4">
+            <div class="font-bold text-purple-950 border-b border-purple-200 pb-2 mb-2 flex justify-between">
+              <span>TABLA: KARDEX_MOVIMIENTOS</span>
+              <span class="text-[10px] bg-purple-700 text-white px-1.5 py-0.5 rounded">N</span>
+            </div>
+            <ul class="space-y-1 text-slate-700">
+              <li><strong class="text-purple-900">PK id_movimiento</strong> INT</li>
+              <li><strong class="text-indigo-700 underline">FK id_producto</strong> INT</li>
+              <li><strong class="text-indigo-700 underline">FK id_lote</strong> INT</li>
+              <li>tipo_movimiento ENUM</li>
+              <li>cantidad INT</li>
+              <li>saldo_resultante INT</li>
+              <li>fecha_hora DATETIME</li>
+              <li>observacion VARCHAR(200)</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Código SQL -->
+        <textarea id="sql-code-box" readonly rows="12" class="w-full bg-slate-900 text-emerald-400 font-mono text-xs p-4 rounded-xl focus:outline-none">CREATE TABLE productos (
+    id_producto INT PRIMARY KEY AUTO_INCREMENT,
+    sku VARCHAR(20) UNIQUE NOT NULL,
+    nombre VARCHAR(120) NOT NULL,
+    categoria VARCHAR(50) NOT NULL,
+    costo_unitario DECIMAL(10,2) NOT NULL,
+    demanda_anual INT NOT NULL,
+    costo_ordenar DECIMAL(10,2) NOT NULL,
+    costo_mantener DECIMAL(10,2) NOT NULL,
+    lead_time_dias INT NOT NULL
+);
+
+CREATE TABLE lotes (
+    id_lote INT PRIMARY KEY AUTO_INCREMENT,
+    id_producto INT NOT NULL,
+    numero_lote VARCHAR(40) NOT NULL,
+    fecha_caducidad DATE NOT NULL,
+    stock_lote INT NOT NULL CHECK (stock_lote >= 0),
+    FOREIGN KEY (id_producto) REFERENCES productos(id_producto)
+);
+
+CREATE TABLE kardex_movimientos (
+    id_movimiento INT PRIMARY KEY AUTO_INCREMENT,
+    id_producto INT NOT NULL,
+    id_lote INT NOT NULL,
+    tipo_movimiento ENUM('ENTRADA', 'SALIDA') NOT NULL,
+    cantidad INT NOT NULL,
+    saldo_resultante INT NOT NULL,
+    observacion VARCHAR(200),
+    fecha_hora DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_producto) REFERENCES productos(id_producto),
+    FOREIGN KEY (id_lote) REFERENCES lotes(id_lote)
+);</textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-slate-900 text-slate-400 py-4 text-center text-xs border-t border-slate-800">
+    <p>FarmaIO v2.0 · Prototipo Web de Investigación de Operaciones Aplicada a Inventarios Farmacéuticos</p>
+  </footer>
+
+  <!-- LÓGICA DE BASE DE DATOS LOCAL, FEFO Y MODELOS IO -->
+  <script>
+    const STORAGE_KEY = 'farma_io_db_v2';
+
+    const defaultData = {
+      productos: [
+        { id: 1, sku: 'MED-001', nombre: 'Amoxicilina 500mg Suspensión', categoria: 'Antibióticos', costo: 85.00, demanda: 1200, ordenar: 150, mantener: 12, leadTime: 5 },
+        { id: 2, sku: 'MED-002', nombre: 'Insulina Glargina 100 UI/ml', categoria: 'Endocrinología', costo: 620.00, demanda: 600, ordenar: 300, mantener: 65, leadTime: 4 },
+        { id: 3, sku: 'MED-003', nombre: 'Paracetamol 500mg Caja c/20', categoria: 'Analgésicos', costo: 22.00, demanda: 3600, ordenar: 100, mantener: 5, leadTime: 3 },
+        { id: 4, sku: 'MED-004', nombre: 'Losartán 50mg Caja c/30', categoria: 'Cardiología', costo: 55.00, demanda: 1800, ordenar: 120, mantener: 9, leadTime: 6 }
+      ],
+      lotes: [
+        { id: 101, productoId: 1, numeroLote: 'AMX-2026A', caducidad: '2026-12-20', stock: 14 },
+        { id: 102, productoId: 1, numeroLote: 'AMX-2027B', caducidad: '2027-06-15', stock: 45 },
+        { id: 103, productoId: 2, numeroLote: 'INS-2026C', caducidad: '2026-12-12', stock: 6 },
+        { id: 104, productoId: 3, numeroLote: 'PAR-2027A', caducidad: '2027-09-01', stock: 120 },
+        { id: 105, productoId: 4, numeroLote: 'LOS-2027D', caducidad: '2027-04-10', stock: 25 }
+      ],
+      kardex: [
+        { id: 1, fecha: '30/11/2026, 09:00', tipo: 'ENTRADA', productoId: 1, lote: 'AMX-2026A', cantidad: 14, saldo: 14, obs: 'Inventario inicial' },
+        { id: 2, fecha: '30/11/2026, 09:15', tipo: 'ENTRADA', productoId: 1, lote: 'AMX-2027B', cantidad: 45, saldo: 59, obs: 'Compra proveedor' },
+        { id: 3, fecha: '30/11/2026, 10:30', tipo: 'ENTRADA', productoId: 2, lote: 'INS-2026C', cantidad: 6, saldo: 6, obs: 'Inventario inicial' }
+      ]
+    };
+
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(defaultData));
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      renderAll();
+    }
+
+    // Modal de Confirmación sin alert/confirm nativo
+    let pendingConfirmCallback = null;
+    function openConfirmModal(title, msg, callback) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      pendingConfirmCallback = callback;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirm-action-btn').addEventListener('click', () => {
+      if (pendingConfirmCallback) pendingConfirmCallback();
+      closeConfirmModal();
+    });
+
+    function openConfirmReset() {
+      openConfirmModal(
+        'Restaurar Datos de Demostración',
+        'Se restablecerán los medicamentos, lotes y movimientos iniciales de prueba. ¿Desea continuar?',
+        () => {
+          db = JSON.parse(JSON.stringify(defaultData));
+          saveDB();
+          showToast('Datos de demostración restaurados correctamente.');
+        }
+      );
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white ${isError ? 'bg-rose-600' : 'bg-teal-800'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('tab-active');
+        b.classList.add('text-teal-100');
+      });
+      const activeBtn = document.querySelector(`[data-tab="${tabName}"]`);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('text-teal-100');
+      if (tabName === 'salidas') renderFefoPreview();
+    }
+
+    // Funciones Matemáticas de Investigación de Operaciones
+    function getStockProducto(prodId) {
+      return db.lotes.filter(l => l.productoId === prodId).reduce((acc, l) => acc + l.stock, 0);
+    }
+
+    function calcEOQ(p) {
+      return Math.round(Math.sqrt((2 * p.demanda * p.ordenar) / p.mantener));
+    }
+
+    function calcROP(p) {
+      return Math.ceil((p.demanda / 365) * p.leadTime);
+    }
+
+    function daysUntil(dateStr) {
+      const today = new Date('2026-11-30');
+      const target = new Date(dateStr);
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    // 1. Alta de Producto
+    document.getElementById('form-producto').addEventListener('submit', e => {
+      e.preventDefault();
+      const sku = document.getElementById('prod-sku').value.trim().toUpperCase();
+      if (db.productos.some(p => p.sku === sku)) {
+        return showToast('Error: El código SKU ya se encuentra registrado.', true);
+      }
+      const nuevo = {
+        id: Date.now(),
+        sku,
+        nombre: document.getElementById('prod-nombre').value.trim(),
+        categoria: document.getElementById('prod-categoria').value,
+        costo: parseFloat(document.getElementById('prod-costo').value),
+        demanda: parseInt(document.getElementById('prod-demanda').value),
+        ordenar: parseFloat(document.getElementById('prod-ordenar').value),
+        mantener: parseFloat(document.getElementById('prod-mantener').value),
+        leadTime: parseInt(document.getElementById('prod-lead').value)
+      };
+      db.productos.push(nuevo);
+      e.target.reset();
+      saveDB();
+      showToast(`Medicamento "${nuevo.nombre}" dado de alta.`);
+    });
+
+    // 2. Entrada de Mercancía
+    document.getElementById('form-entrada').addEventListener('submit', e => {
+      e.preventDefault();
+      const productoId = parseInt(document.getElementById('ent-producto').value);
+      const numeroLote = document.getElementById('ent-lote').value.trim().toUpperCase();
+      const caducidad = document.getElementById('ent-caducidad').value;
+      const cantidad = parseInt(document.getElementById('ent-cantidad').value);
+      const obs = document.getElementById('ent-obs').value.trim() || 'Recepción de almacén';
+
+      const existente = db.lotes.find(l => l.productoId === productoId && l.numeroLote === numeroLote);
+      if (existente) {
+        existente.stock += cantidad;
+      } else {
+        db.lotes.push({ id: Date.now(), productoId, numeroLote, caducidad, stock: cantidad });
+      }
+
+      const saldo = getStockProducto(productoId);
+      db.kardex.unshift({
+        id: Date.now() + 1,
+        fecha: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }),
+        tipo: 'ENTRADA',
+        productoId,
+        lote: numeroLote,
+        cantidad,
+        saldo,
+        obs
+      });
+
+      e.target.reset();
+      saveDB();
+      showToast(`Entrada de +${cantidad} unidades registrada en lote ${numeroLote}.`);
+    });
+
+    // 3. Salida con Algoritmo FEFO
+    document.getElementById('form-salida').addEventListener('submit', e => {
+      e.preventDefault();
+      const productoId = parseInt(document.getElementById('sal-producto').value);
+      let porDescontar = parseInt(document.getElementById('sal-cantidad').value);
+      const obs = document.getElementById('sal-obs').value.trim() || 'Dispensación farmacia';
+
+      const stockTotal = getStockProducto(productoId);
+      if (porDescontar > stockTotal) {
+        return showToast(`Stock insuficiente. Disponible actual: ${stockTotal} unidades.`, true);
+      }
+
+      const lotesOrdenados = db.lotes
+        .filter(l => l.productoId === productoId && l.stock > 0)
+        .sort((a, b) => new Date(a.caducidad) - new Date(b.caducidad));
+
+      for (const lote of lotesOrdenados) {
+        if (porDescontar <= 0) break;
+        const tomado = Math.min(lote.stock, porDescontar);
+        lote.stock -= tomado;
+        porDescontar -= tomado;
+        const saldoActual = getStockProducto(productoId);
+
+        db.kardex.unshift({
+          id: Date.now() + Math.random(),
+          fecha: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }),
+          tipo: 'SALIDA',
+          productoId,
+          lote: lote.numeroLote,
+          cantidad: tomado,
+          saldo: saldoActual,
+          obs: `${obs} (FEFO)`
+        });
+      }
+
+      e.target.reset();
+      saveDB();
+      renderFefoPreview();
+      showToast('Salida procesada exitosamente bajo prioridad FEFO.');
+    });
+
+    function deleteProducto(id) {
+      openConfirmModal(
+        'Eliminar Medicamento',
+        '¿Está seguro de eliminar este producto y todos sus lotes asociados del catálogo?',
+        () => {
+          db.productos = db.productos.filter(p => p.id !== id);
+          db.lotes = db.lotes.filter(l => l.productoId !== id);
+          saveDB();
+          showToast('Medicamento eliminado del catálogo.');
+        }
+      );
+    }
+
+    function renderFefoPreview() {
+      const select = document.getElementById('sal-producto');
+      if (!select || !select.value) return;
+      const prodId = parseInt(select.value);
+      const prod = db.productos.find(p => p.id === prodId);
+      document.getElementById('fefo-preview-title').textContent = prod ? prod.nombre : 'Lotes';
+
+      const lotes = db.lotes
+        .filter(l => l.productoId === prodId && l.stock > 0)
+        .sort((a, b) => new Date(a.caducidad) - new Date(b.caducidad));
+
+      const container = document.getElementById('fefo-preview-list');
+      if (lotes.length === 0) {
+        container.innerHTML = '<p class="text-xs text-rose-400 italic">Sin existencias disponibles en lotes.</p>';
+        return;
+      }
+
+      container.innerHTML = lotes.map((l, idx) => `
+        <div class="p-3 bg-slate-800 border border-slate-700 rounded-xl flex justify-between items-center text-xs">
+          <div>
+            <span class="font-bold text-teal-400">#${idx + 1} · ${l.numeroLote}</span>
+            <p class="text-[11px] text-slate-400">Caduca: <strong class="text-slate-200">${l.caducidad}</strong></p>
+          </div>
+          <span class="bg-slate-700 px-2.5 py-1 rounded-lg font-bold text-white">${l.stock} u.</span>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      const optionsHTML = db.productos.map(p => `<option value="${p.id}">[${p.sku}] ${p.nombre} (Stock: ${getStockProducto(p.id)})</option>`).join('');
+      document.getElementById('ent-producto').innerHTML = optionsHTML;
+      document.getElementById('sal-producto').innerHTML = optionsHTML;
+
+      const prevFiltro = document.getElementById('filtro-kardex').value || 'ALL';
+      document.getElementById('filtro-kardex').innerHTML = `<option value="ALL">Todos los medicamentos</option>` + db.productos.map(p => `<option value="${p.id}">${p.nombre}</option>`).join('');
+      document.getElementById('filtro-kardex').value = prevFiltro;
+
+      // KPIs
+      let valorInventario = 0;
+      let bajoROP = 0;
+      db.productos.forEach(p => {
+        const st = getStockProducto(p.id);
+        valorInventario += st * p.costo;
+        if (st <= calcROP(p)) bajoROP++;
+      });
+      const lotesPorVencer = db.lotes.filter(l => l.stock > 0 && daysUntil(l.caducidad) <= 60).length;
+
+      document.getElementById('kpi-cards').innerHTML = `
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Valor Total Inventario</p>
+          <p class="text-2xl font-extrabold text-teal-800 mt-1">$${valorInventario.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</p>
+          <p class="text-[11px] text-slate-500 mt-1">Costo de adquisición activo</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Medicamentos (SKU)</p>
+          <p class="text-2xl font-extrabold text-slate-800 mt-1">${db.productos.length}</p>
+          <p class="text-[11px] text-slate-500 mt-1">Fichas activas en catálogo</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Alertas Reorden (ROP)</p>
+          <p class="text-2xl font-extrabold ${bajoROP > 0 ? 'text-amber-600' : 'text-emerald-600'} mt-1">${bajoROP}</p>
+          <p class="text-[11px] text-slate-500 mt-1">Productos bajo nivel crítico</p>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs font-bold text-slate-400 uppercase">Alertas FEFO (&le; 60d)</p>
+          <p class="text-2xl font-extrabold ${lotesPorVencer > 0 ? 'text-rose-600' : 'text-emerald-600'} mt-1">${lotesPorVencer}</p>
+          <p class="text-[11px] text-slate-500 mt-1">Lotes próximos a caducar</p>
+        </div>
+      `;
+
+      // Alertas ROP
+      const ropList = db.productos.filter(p => getStockProducto(p.id) <= calcROP(p));
+      document.getElementById('alertas-rop').innerHTML = ropList.length === 0
+        ? '<p class="text-sm text-slate-500 py-4 text-center">Todos los medicamentos superan su punto de reorden.</p>'
+        : ropList.map(p => `
+          <div class="flex justify-between items-center p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm">
+            <div>
+              <p class="font-bold text-amber-950">${p.nombre}</p>
+              <p class="text-xs text-amber-800">Stock actual: <strong>${getStockProducto(p.id)}</strong> | ROP: <strong>${calcROP(p)}</strong></p>
+            </div>
+            <span class="bg-amber-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">Pedir ${calcEOQ(p)} u.</span>
+          </div>
+        `).join('');
+
+      // Alertas FEFO
+      const fefoList = db.lotes.filter(l => l.stock > 0 && daysUntil(l.caducidad) <= 60).sort((a, b) => new Date(a.caducidad) - new Date(b.caducidad));
+      document.getElementById('alertas-fefo').innerHTML = fefoList.length === 0
+        ? '<p class="text-sm text-slate-500 py-4 text-center">Sin lotes próximos a vencer en los siguientes 60 días.</p>'
+        : fefoList.map(l => {
+          const p = db.productos.find(x => x.id === l.productoId);
+          const dias = daysUntil(l.caducidad);
+          return `
+            <div class="flex justify-between items-center p-3 bg-rose-50 border border-rose-200 rounded-xl text-sm">
+              <div>
+                <p class="font-bold text-rose-950">${p ? p.nombre : 'Producto'} <span class="font-mono text-xs">(${l.numeroLote})</span></p>
+                <p class="text-xs text-rose-800">Caduca: <strong>${l.caducidad}</strong> (${dias} días) · Stock: ${l.stock} u.</p>
+              </div>
+              <span class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">Despachar Ya</span>
+            </div>
+          `;
+        }).join('');
+
+      // Tabla Dashboard
+      document.getElementById('tabla-dashboard').innerHTML = db.productos.map(p => {
+        const st = getStockProducto(p.id);
+        const rop = calcROP(p);
+        const eoq = calcEOQ(p);
+        const ok = st > rop;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-3 font-mono text-xs text-slate-500">${p.sku}</td>
+            <td class="py-3 px-3 font-semibold text-slate-800">${p.nombre}</td>
+            <td class="py-3 px-3 text-slate-500 text-xs">${p.categoria}</td>
+            <td class="py-3 px-3 text-right font-bold">${st} u.</td>
+            <td class="py-3 px-3 text-right">${rop} u.</td>
+            <td class="py-3 px-3 text-right font-bold text-teal-700">${eoq} u.</td>
+            <td class="py-3 px-3 text-center">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${ok ? 'Nivel Óptimo' : 'Emitir Orden'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Tabla Catálogo
+      document.getElementById('tabla-catalogo').innerHTML = db.productos.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-mono text-xs">${p.sku}</td>
+          <td class="py-2.5 px-3 font-semibold">${p.nombre}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-500">${p.categoria}</td>
+          <td class="py-2.5 px-3 text-right">$${p.costo.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right">${p.demanda}</td>
+          <td class="py-2.5 px-3 text-right">$${p.ordenar.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right">$${p.mantener.toFixed(2)}</td>
+          <td class="py-2.5 px-3 text-right">${p.leadTime} d</td>
+          <td class="py-2.5 px-3 text-center">
+            <button onclick="deleteProducto(${p.id})" class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-bold transition">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Tabla Lotes
+      const lotesSorted = [...db.lotes].filter(l => l.stock > 0).sort((a, b) => new Date(a.caducidad) - new Date(b.caducidad));
+      document.getElementById('tabla-lotes').innerHTML = lotesSorted.map((l, idx) => {
+        const p = db.productos.find(x => x.id === l.productoId);
+        const dias = daysUntil(l.caducidad);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3"><span class="bg-slate-200 text-slate-700 font-bold text-xs px-2 py-0.5 rounded">#${idx + 1}</span></td>
+            <td class="py-2.5 px-3 font-mono text-xs font-bold text-teal-800">${l.numeroLote}</td>
+            <td class="py-2.5 px-3 font-medium">${p ? p.nombre : '-'}</td>
+            <td class="py-2.5 px-3 font-mono text-xs">${l.caducidad}</td>
+            <td class="py-2.5 px-3 text-right ${dias <= 60 ? 'text-rose-600 font-bold' : 'text-slate-600'}">${dias} días</td>
+            <td class="py-2.5 px-3 text-right font-bold">${l.stock} u.</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderKardex();
+      renderIO();
+      renderFefoPreview();
+    }
+
+    function renderKardex() {
+      const filtro = document.getElementById('filtro-kardex').value;
+      const lista = filtro === 'ALL' ? db.kardex : db.kardex.filter(k => k.productoId === parseInt(filtro));
+      document.getElementById('tabla-kardex').innerHTML = lista.map(k => {
+        const p = db.productos.find(x => x.id === k.productoId);
+        const isEnt = k.tipo === 'ENTRADA';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-xs font-mono text-slate-500">${k.fecha}</td>
+            <td class="py-2.5 px-3">
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${isEnt ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${k.tipo}</span>
+            </td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${p ? p.nombre : 'Producto eliminado'}</td>
+            <td class="py-2.5 px-3 font-mono text-xs">${k.lote}</td>
+            <td class="py-2.5 px-3 text-right font-bold ${isEnt ? 'text-emerald-700' : 'text-rose-700'}">${isEnt ? '+' : '-'}${k.cantidad} u.</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${k.saldo} u.</td>
+            <td class="py-2.5 px-3 text-xs text-slate-500">${k.obs}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderIO() {
+      const items = db.productos.map(p => ({
+        ...p,
+        consumoAnual: p.demanda * p.costo,
+        eoq: calcEOQ(p),
+        rop: calcROP(p)
+      })).sort((a, b) => b.consumoAnual - a.consumoAnual);
+
+      const totalConsumo = items.reduce((s, x) => s + x.consumoAnual, 0) || 1;
+      let acumulado = 0;
+
+      document.getElementById('tabla-io').innerHTML = items.map(item => {
+        const pct = (item.consumoAnual / totalConsumo) * 100;
+        acumulado += pct;
+        let clase = 'C';
+        let badge = 'bg-slate-200 text-slate-700';
+        if (acumulado <= 80) { clase = 'A'; badge = 'bg-rose-100 text-rose-800'; }
+        else if (acumulado <= 95) { clase = 'B'; badge = 'bg-amber-100 text-amber-800'; }
+
+        const pedidosAnio = (item.demanda / item.eoq).toFixed(1);
+        const costoTotalOptimo = ((item.demanda / item.eoq) * item.ordenar) + ((item.eoq / 2) * item.mantener);
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-semibold">${item.nombre}</td>
+            <td class="py-2.5 px-3 text-right font-mono">$${item.consumoAnual.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-right font-mono">${acumulado.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${badge}">Clase ${clase}</span></td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-teal-700">${item.eoq} u.</td>
+            <td class="py-2.5 px-3 text-right">${pedidosAnio}</td>
+            <td class="py-2.5 px-3 text-right font-bold">${item.rop} u.</td>
+            <td class="py-2.5 px-3 text-right font-mono">$${costoTotalOptimo.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateSimulator() {
+      const D = parseFloat(document.getElementById('sim-d').value);
+      const S = parseFloat(document.getElementById('sim-s').value);
+      const H = parseFloat(document.getElementById('sim-h').value);
+
+      document.getElementById('sim-d-val').textContent = `${D.toLocaleString('es-MX')} u.`;
+      document.getElementById('sim-s-val').textContent = `$${S.toFixed(2)}`;
+      document.getElementById('sim-h-val').textContent = `$${H.toFixed(2)}`;
+
+      const qOpt = Math.sqrt((2 * D * S) / H);
+      const cOrd = (D / qOpt) * S;
+      const cMan = (qOpt / 2) * H;
+
+      document.getElementById('sim-res-eoq').textContent = `${Math.round(qOpt)} u.`;
+      document.getElementById('sim-res-ord').textContent = `$${cOrd.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('sim-res-man').textContent = `$${cMan.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function copySQL() {
+      const box = document.getElementById('sql-code-box');
+      box.select();
+      document.execCommand('copy');
+      showToast('Script SQL copiado al portapapeles.');
+    }
+
+    // Inicialización al cargar la página
+    window.onload = function () {
+      renderAll();
+      updateSimulator();
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
